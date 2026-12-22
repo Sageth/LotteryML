@@ -79,6 +79,9 @@ Optional config fields: `lag_window` (default 5), `entropy_windows` (default [10
 
 Prediction files are named by **draw date** (the next scheduled draw per `draw_days`), not by run date, so `--accuracy` live scoring can match them to actual draws. Note: NJ_Cash4Life is discontinued (last draw 2026-02-21); its data feed returns nothing new.
 
+### Scratch-offs
+`scratchoffs.py` is a separate entry point: scratch-offs have no draw history or models, so they don't use the game-directory pipeline. `lib/data/scratchoffs.py` fetches the undocumented NJ instant-games API (403s without `?size=`) and, only with `--save`, writes a daily snapshot to `NJ_Scratchoffs/snapshots/` (use `--save` on the cron machine only, or its automerged file will block `git pull` elsewhere); `lib/models/scratchoff_odds.py` computes odds. The API has **no tickets-sold or tickets-remaining field**, so sold share is estimated from paid prizes of $100 or less. `paidTickets` and `claimedTickets` overlap: take the max, never the sum. Paid share never reaches 100%, so games at or above `NEAR_SELLOUT_SHARE` are left out of the rankings. Snapshots are tracked in git and get picked up by the next `--automerge` run.
+
 ### Testing
 Tests live in `tests/` with shared fixtures in `tests/conftest.py`. The `test_config` fixture loads NJ_Pick6's config with overrides for speed (`test_prediction_runs=1`). `dummy_data` generates synthetic 100-row DataFrames matching config ball ranges.
 

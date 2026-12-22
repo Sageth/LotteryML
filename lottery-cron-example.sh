@@ -30,6 +30,11 @@ SCHEDULE["Friday"]="NJ_Cash4Life NJ_Cash5 NJ_Millionaire4Life Megamillions"
 SCHEDULE["Saturday"]="NJ_Cash4Life NJ_Cash5 NJ_Millionaire4Life NJ_Pick6 Powerball"
 
 # ----------------------------------------
+# Daily scratch-off snapshot. Runs first so the games' --automerge commits it.
+# ----------------------------------------
+"${UV_RUN[@]}" "$GIT_DIR/scratchoffs.py" --save --min-top-prize 100000
+
+# ----------------------------------------
 # Run today's games
 # ----------------------------------------
 for game in ${SCHEDULE[$CURRENT_DAY]}; do

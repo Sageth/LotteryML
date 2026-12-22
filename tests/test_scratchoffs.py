@@ -1,0 +1,234 @@
+import json
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+import lib.data.scratchoffs as data
+import scratchoffs as cli
+from lib.models.scratchoff_odds import (analyze_game, analyze_games, rank, sales_rates,
+                                        top_prize_claims)
+
+NOW = datetime(2026, 12, 21, 12, tzinfo=ZoneInfo("America/New_York"))
+NOW_MS = int(NOW.timestamp() * 1000)
+DAY_MS = 86_400_000
+
+
+def _api_game(game_id="1", **overrides):
+    game = {
+        "gameId": game_id, "gameName": f"Game {game_id}", "validationStatus": "ACTIVE",
+        "ticketPrice": 1000, "launchDate": NOW_MS - DAY_MS,
+        "endDistributionDate": NOW_MS + DAY_MS, "totalTicketsPrinted": 100_000,
+        "prizeTiers": [
+            {"prizeAmount": 1000, "prizeDescription": "$10", "winningTickets": 20_000,
+             "paidTickets": 10_000, "claimedTickets": 3},
+            {"prizeAmount": 50_000_000, "prizeDescription": "$500,000", "winningTickets": 4,
+             "paidTickets": 1, "claimedTickets": 2},
+        ],
+    }
+    game.update(overrides)
+    return game
+
+
+def _game(game_id="1", paid=10_000, top_paid=2, price=10.0, label="$500,000", amount=500_000.0):
+    return {
+        "id": game_id, "name": f"Game {game_id}", "price": price, "printed": 100_000,
+        "tiers": [
+            {"amount": 10.0, "label": "$10", "winning": 20_000, "paid": paid, "claimed": 0},
+            {"amount": amount, "label": label, "winning": 4, "paid": top_paid, "claimed": 0},
+        ],
+    }
+
+
+def _patch(monkeypatch, payload):
+    monkeypatch.setattr(data, "_http_get_json", lambda url: payload)
+
+
+# --- fetching ---------------------------------------------------------------
+
+def test_fetch_keeps_only_games_on_sale_and_converts_cents(monkeypatch):
+    _patch(monkeypatch, {"games": [
+        _api_game("2"), _api_game("1"),
+        _api_game("3", validationStatus="DISABLED"),
+        _api_game("4", launchDate=NOW_MS + 1),
+        _api_game("5", endDistributionDate=NOW_MS),
+        _api_game("6", validationStatus="CLOSED", prizeTiers=None),
+        _api_game("7", prizeTiers=None),
+    ]})
+    games = data.fetch_scratchoffs(NOW)
+    assert [g["id"] for g in games] == ["1", "2"]
+    assert games[0]["price"] == 10
+    assert games[0]["tiers"][1]["amount"] == 500_000
+
+
+@pytest.mark.parametrize("payload", [
+    {"games": []}, {}, [], {"games": None}, {"games": [{"gameId": "1"}]},
+    {"games": [_api_game()], "nextPageUrl": "/page/2"},
+])
+def test_fetch_rejects_unusable_feed(monkeypatch, payload):
+    _patch(monkeypatch, payload)
+    with pytest.raises(ValueError):
+        data.fetch_scratchoffs(NOW)
+
+
+# --- snapshots --------------------------------------------------------------
+
+def test_snapshot_round_trip_overwrites_same_day_and_ignores_other_files(tmp_path):
+    directory = tmp_path / "snaps"
+    assert data.load_snapshots(directory) == []
+    data.save_snapshot([_game(paid=1)], date(2026, 12, 22), directory)
+    data.save_snapshot([_game(paid=2)], date(2026, 12, 21), directory)
+    data.save_snapshot([_game(paid=3)], date(2026, 12, 22), directory)
+    (directory / "notes.json").write_text("not a snapshot")
+    assert data.load_snapshots(directory) == [
+        (date(2026, 12, 21), [_game(paid=2)]), (date(2026, 12, 22), [_game(paid=3)])]
+
+
+# --- odds -------------------------------------------------------------------
+
+def test_odds_from_prizes_remaining():
+    r = analyze_game(_game())
+    assert r["sold_share"] == 0.5
+    assert r["launch_odds"] == 25_000
+    assert r["odds"] == 25_000  # half the tickets and half the prizes are gone
+    assert r["cost_per_top"] == 250_000
+    # (10,000 x $10 + 2 x $500,000) / 50,000 tickets / $10
+    assert r["return_per_dollar"] == pytest.approx(2.2)
+
+
+def test_paid_and_claimed_overlap_uses_the_larger():
+    game = _game(top_paid=1)
+    game["tiers"][1]["claimed"] = 3
+    assert analyze_game(game)["top_left"] == 1
+
+
+def test_range_reflects_tier_disagreement_and_ignores_small_tiers():
+    game = _game()
+    game["tiers"] += [
+        {"amount": 20.0, "label": "$20", "winning": 20_000, "paid": 12_000, "claimed": 0},
+        {"amount": 50.0, "label": "$50", "winning": 10, "paid": 0, "claimed": 0},
+    ]
+    r = analyze_game(game)
+    assert r["odds_best"] == pytest.approx(20_000)
+    assert r["odds_worst"] == pytest.approx(25_000)
+    assert r["odds_best"] < r["odds"] < r["odds_worst"]
+
+
+def test_no_top_prizes_left_has_no_odds_and_is_not_ranked():
+    r = analyze_game(_game(top_paid=4))
+    assert (r["top_left"], r["odds"], r["cost_per_top"]) == (0, None, None)
+    assert rank([r]) == []
+
+
+def test_sold_out_estimate_does_not_divide_by_zero():
+    r = analyze_game(_game(paid=20_001))
+    assert r["tickets_left"] == 0
+    assert r["odds"] == 1
+    assert r["return_per_dollar"] is None
+
+
+def test_game_without_small_prizes_is_skipped():
+    game = _game()
+    game["tiers"] = game["tiers"][1:]
+    assert analyze_game(game) is None
+    assert analyze_games([game]) == []
+
+
+def test_annuity_filter_uses_advertised_prize():
+    games = [_game(label="$1,000,000*", amount=595_300.0)]
+    assert len(analyze_games(games, min_top_prize=1_000_000)) == 1
+    assert analyze_games(games, min_top_prize=1_000_001) == []
+
+
+def test_price_filter_and_both_rankings():
+    results = analyze_games([_game("1", top_paid=0, price=30.0), _game("2", price=5.0)])
+    assert [r["id"] for r in rank(results)] == ["1", "2"]
+    assert [r["id"] for r in rank(results, "cost_per_top")] == ["2", "1"]
+    assert [r["id"] for r in analyze_games([_game("1"), _game("2", price=5.0)], price=5)] == ["2"]
+
+
+def test_near_sellout_boundary_is_flagged_and_not_ranked():
+    below, at = analyze_games([_game("1", paid=16_999), _game("2", paid=17_000)])
+    assert (below["near_sellout"], at["near_sellout"]) == (False, True)
+    assert [r["id"] for r in rank([below, at])] == ["1"]
+
+
+# --- history ----------------------------------------------------------------
+
+def test_sales_rate_uses_window_then_falls_back_to_oldest():
+    snaps = [(date(2026, 12, 1), [_game(paid=0)]),
+             (date(2026, 12, 13), [_game(paid=8_000)]),
+             (date(2026, 12, 20), [_game(paid=9_000)]),
+             (date(2026, 12, 21), [_game(paid=10_000)])]
+    rate = sales_rates(snaps)["1"]
+    # 2,000 more prizes paid at 5 tickets per prize, over 8 days
+    assert rate["days"] == 8
+    assert rate["per_day"] == pytest.approx(1_250)
+    assert rate["days_left"] == pytest.approx(40)
+    assert sales_rates(snaps[2:])["1"]["days"] == 1
+
+
+def test_days_left_is_withheld_near_sellout():
+    rate = sales_rates([(date(2026, 12, 20), [_game(paid=17_000)]),
+                        (date(2026, 12, 21), [_game(paid=18_000)])])["1"]
+    assert rate["per_day"] == pytest.approx(5_000)
+    assert rate["days_left"] is None
+
+
+def test_sales_rate_without_usable_history():
+    today = (date(2026, 12, 21), [_game()])
+    assert sales_rates([today]) == {}
+    assert sales_rates([(date(2026, 12, 20), [_game("9")]), today]) == {}
+    flat = sales_rates([(date(2026, 12, 20), [_game()]), today])["1"]
+    assert (flat["per_day"], flat["days_left"]) == (0, None)
+
+
+def test_top_prize_claims_are_dated():
+    events = top_prize_claims([(date(2026, 12, 19), [_game(top_paid=1)]),
+                               (date(2026, 12, 20), [_game(top_paid=1)]),
+                               (date(2026, 12, 21), [_game(top_paid=3)])])
+    assert len(events) == 1
+    assert events[0]["date"] == date(2026, 12, 21)
+    assert (events[0]["claimed"], events[0]["top_left"]) == (2, 1)
+    assert events[0]["tickets_left"] == 50_000
+
+
+def test_report_lists_near_sellout_separately(capsys):
+    cli.report([(date(2026, 12, 21), [_game(paid=18_000)])])
+    out = capsys.readouterr().out
+    assert "NEAR SELL-OUT" in out and "2/4 left, 90%" in out
+    assert "Best top-prize odds" not in out
+
+
+# --- command ----------------------------------------------------------------
+
+def test_cli_saves_snapshot_and_reports(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "now_eastern", lambda: NOW)
+    data.save_snapshot([_game("1", paid=9_000, top_paid=1), _game("2")],
+                       date(2026, 12, 20), tmp_path)
+    gone = _api_game("2")
+    gone["prizeTiers"][1]["paidTickets"] = 4
+    _patch(monkeypatch, {"games": [_api_game("1"), gone]})
+
+    assert cli.main(["--save", "--snapshot-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert len(json.loads((tmp_path / "2026-12-21.json").read_text())) == 2
+    assert "AVOID" in out and "#2 Game 2" in out
+    assert "5,000" in out  # sold/day
+    assert "2026-12-21  #1 Game 1: 1 x $500,000, 2 left" in out
+
+
+def test_cli_writes_nothing_without_save(tmp_path, monkeypatch, capsys):
+    _patch(monkeypatch, {"games": [_api_game(launchDate=0, endDistributionDate=9e15)]})
+    assert cli.main(["--snapshot-dir", str(tmp_path)]) == 0
+    assert list(tmp_path.iterdir()) == []
+    assert "at least two days" in capsys.readouterr().out
+
+
+def test_cli_fetch_failure_exits_nonzero_without_snapshot(tmp_path, monkeypatch, capsys):
+    def fail(url):
+        raise OSError("HTTP Error 403")
+    monkeypatch.setattr(data, "_http_get_json", fail)
+    assert cli.main(["--save", "--snapshot-dir", str(tmp_path)]) == 1
+    assert list(tmp_path.iterdir()) == []
+    assert "403" in capsys.readouterr().err

@@ -88,9 +88,9 @@ Writes one prediction file per scheduled draw date (per the game's `draw_days` c
 ```shell
 python scratchoffs.py --min-top-prize 100000
 ```
-Ranks NJ scratch-offs on sale by estimated top-prize odds, per ticket and per dollar, and flags games with no top prizes left. `--price 5` limits it to one ticket price, `--limit N` sets the table length and `--dry-run` skips saving.
+Ranks NJ scratch-offs on sale by estimated top-prize odds, per ticket and per dollar, and flags games with no top prizes left. `--price 5` limits it to one ticket price, `--limit N` sets the table length. Games with 85% or more of their small prizes paid may already be sold out, so they are listed separately instead of ranked.
 
-Each run saves `NJ_Scratchoffs/snapshots/YYYY-MM-DD.json`. Run it daily: the feed only shows current totals, so sales speed and top-prize claim dates come from these snapshots.
+`--save` writes `NJ_Scratchoffs/snapshots/YYYY-MM-DD.json`. Run it with `--save` daily on one machine only, so two machines never create the same file: the feed only shows current totals, so sales speed and top-prize claim dates come from these snapshots.
 
 The lottery publishes tickets printed but not tickets sold. Sales are estimated from the share of prizes of $100 or less already paid, which lags real sales. "Left" means unclaimed, so a winning ticket may already be sold. Every game still returns less than it costs on average.
 

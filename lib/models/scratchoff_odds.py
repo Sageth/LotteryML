@@ -15,6 +15,11 @@ import re
 LOW_TIER_MAX = 100      # dollars; prizes up to this size are the sales proxy
 MIN_TIER_WINNERS = 2000  # tiers smaller than this are too noisy for the range
 SALES_WINDOW_DAYS = 7
+# Paid share never reaches 100% because some small prizes are never cashed: games
+# past their distribution date on 2026-12-21 mostly sat between 0.70 and 0.96
+# (earlier $250,000 Crossword editions: 0.83 and 0.85). Past this point a game may
+# already be sold out, so "tickets left" and any odds built on it are unreliable.
+NEAR_SELLOUT_SHARE = 0.85
 
 
 def _left(tier):
@@ -60,6 +65,7 @@ def analyze_game(game):
         "top_left": top_left,
         "top_total": top_total,
         "sold_share": sold,
+        "near_sellout": sold >= NEAR_SELLOUT_SHARE,
         "tickets_sold": printed * sold,
         "tickets_left": remaining,
         "launch_odds": printed / top_total if top_total else None,
@@ -79,8 +85,12 @@ def analyze_games(games, min_top_prize=0, price=None):
 
 
 def rank(results, by="odds"):
-    """Best first. `by` is "odds" (per ticket) or "cost_per_top" (per dollar)."""
-    return sorted((r for r in results if r["top_left"]), key=lambda r: r[by])
+    """
+    Best first. `by` is "odds" (per ticket) or "cost_per_top" (per dollar).
+    Leaves out games near sell-out, whose odds would look best for being wrong.
+    """
+    return sorted((r for r in results if r["top_left"] and not r["near_sellout"]),
+                  key=lambda r: r[by])
 
 
 def sales_rates(snapshots, window=SALES_WINDOW_DAYS):
@@ -90,7 +100,8 @@ def sales_rates(snapshots, window=SALES_WINDOW_DAYS):
 
     Uses the newest snapshot at least `window` days old, else the oldest one
     available. Daily changes track cashing rather than sales, so short spans
-    are noisy; callers should show `days`.
+    are noisy; callers should show `days`. `days_left` is an upper estimate,
+    because the paid share stops short of 100%; it is None near sell-out.
     """
     if len(snapshots) < 2:
         return {}
@@ -111,7 +122,8 @@ def sales_rates(snapshots, window=SALES_WINDOW_DAYS):
         rates[game["id"]] = {
             "per_day": per_day,
             "days": days,
-            "days_left": now["tickets_left"] / per_day if per_day else None,
+            "days_left": (now["tickets_left"] / per_day
+                          if per_day and not now["near_sellout"] else None),
         }
     return rates
 

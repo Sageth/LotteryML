@@ -147,6 +147,12 @@ def test_price_filter_and_both_rankings():
     assert [r["id"] for r in analyze_games([_game("1"), _game("2", price=5.0)], price=5)] == ["2"]
 
 
+def test_near_sellout_boundary_is_flagged_and_not_ranked():
+    below, at = analyze_games([_game("1", paid=16_999), _game("2", paid=17_000)])
+    assert (below["near_sellout"], at["near_sellout"]) == (False, True)
+    assert [r["id"] for r in rank([below, at])] == ["1"]
+
+
 # --- history ----------------------------------------------------------------
 
 def test_sales_rate_uses_window_then_falls_back_to_oldest():
@@ -160,6 +166,13 @@ def test_sales_rate_uses_window_then_falls_back_to_oldest():
     assert rate["per_day"] == pytest.approx(1_250)
     assert rate["days_left"] == pytest.approx(40)
     assert sales_rates(snaps[2:])["1"]["days"] == 1
+
+
+def test_days_left_is_withheld_near_sellout():
+    rate = sales_rates([(date(2026, 12, 20), [_game(paid=17_000)]),
+                        (date(2026, 12, 21), [_game(paid=18_000)])])["1"]
+    assert rate["per_day"] == pytest.approx(5_000)
+    assert rate["days_left"] is None
 
 
 def test_sales_rate_without_usable_history():
@@ -180,6 +193,13 @@ def test_top_prize_claims_are_dated():
     assert events[0]["tickets_left"] == 50_000
 
 
+def test_report_lists_near_sellout_separately(capsys):
+    cli.report([(date(2026, 12, 21), [_game(paid=18_000)])])
+    out = capsys.readouterr().out
+    assert "NEAR SELL-OUT" in out and "2/4 left, 90%" in out
+    assert "Best top-prize odds" not in out
+
+
 # --- command ----------------------------------------------------------------
 
 def test_cli_saves_snapshot_and_reports(tmp_path, monkeypatch, capsys):
@@ -190,7 +210,7 @@ def test_cli_saves_snapshot_and_reports(tmp_path, monkeypatch, capsys):
     gone["prizeTiers"][1]["paidTickets"] = 4
     _patch(monkeypatch, {"games": [_api_game("1"), gone]})
 
-    assert cli.main(["--snapshot-dir", str(tmp_path)]) == 0
+    assert cli.main(["--save", "--snapshot-dir", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert len(json.loads((tmp_path / "2026-12-21.json").read_text())) == 2
     assert "AVOID" in out and "#2 Game 2" in out
@@ -198,9 +218,9 @@ def test_cli_saves_snapshot_and_reports(tmp_path, monkeypatch, capsys):
     assert "2026-12-21  #1 Game 1: 1 x $500,000, 2 left" in out
 
 
-def test_cli_dry_run_writes_nothing(tmp_path, monkeypatch, capsys):
+def test_cli_writes_nothing_without_save(tmp_path, monkeypatch, capsys):
     _patch(monkeypatch, {"games": [_api_game(launchDate=0, endDistributionDate=9e15)]})
-    assert cli.main(["--dry-run", "--snapshot-dir", str(tmp_path)]) == 0
+    assert cli.main(["--snapshot-dir", str(tmp_path)]) == 0
     assert list(tmp_path.iterdir()) == []
     assert "at least two days" in capsys.readouterr().out
 
@@ -209,6 +229,6 @@ def test_cli_fetch_failure_exits_nonzero_without_snapshot(tmp_path, monkeypatch,
     def fail(url):
         raise OSError("HTTP Error 403")
     monkeypatch.setattr(data, "_http_get_json", fail)
-    assert cli.main(["--snapshot-dir", str(tmp_path)]) == 1
+    assert cli.main(["--save", "--snapshot-dir", str(tmp_path)]) == 1
     assert list(tmp_path.iterdir()) == []
     assert "403" in capsys.readouterr().err

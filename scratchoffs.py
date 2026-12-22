@@ -32,9 +32,16 @@ def report(snapshots, min_top_prize=0, price=None, limit=10):
     rates = sales_rates(snapshots)
     print(f"NJ scratch-offs on sale, {day}: {len(games)} games, {len(results)} match your filters.")
 
-    if any(r["top_left"] for r in results):
+    if rank(results):
         _table("Best top-prize odds per ticket", rank(results)[:limit], rates)
         _table("Best top-prize odds per dollar", rank(results, "cost_per_top")[:limit], rates)
+
+    late = [r for r in results if r["top_left"] and r["near_sellout"]]
+    if late:
+        print("\nNEAR SELL-OUT: odds unreliable, not ranked")
+        for r in late:
+            print(f"  #{r['id']} {r['name']} (${r['price']:g}, top prize {r['top_label']}): "
+                  f"{r['top_left']}/{r['top_total']} left, {r['sold_share']:.0%} of small prizes paid")
 
     gone = [r for r in results if not r["top_left"]]
     if gone:
@@ -56,8 +63,9 @@ def report(snapshots, min_top_prize=0, price=None, limit=10):
     else:
         print("\nSold/day needs snapshots from at least two days.")
     print("Tickets sold are estimated from small prizes cashed, which lags real sales.\n"
-          "'Left' means unclaimed: a winning ticket may already be sold. The range does not\n"
-          "cover either effect. * marks prizes whose cash value is lower than advertised.\n"
+          "'Left' means unclaimed and excludes claims in progress; a winning ticket may already\n"
+          "be sold. The range does not cover either effect. Days left is an upper\n"
+          "estimate. * marks prizes whose cash value is lower than advertised.\n"
           "Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.")
 
 
@@ -74,7 +82,8 @@ def main(argv=None):
                         help="Only games whose advertised top prize is at least this (e.g. 100000)")
     parser.add_argument("--price", type=float, metavar="DOLLARS", help="Only this ticket price")
     parser.add_argument("--limit", type=_positive_int, default=10, help="Rows per table (default 10)")
-    parser.add_argument("--dry-run", action="store_true", help="Report without saving a snapshot")
+    parser.add_argument("--save", action="store_true",
+                        help="Save today's snapshot (use on the one machine that runs daily)")
     parser.add_argument("--snapshot-dir", default=DEFAULT_SNAPSHOT_DIR)
     args = parser.parse_args(argv)
 
@@ -86,7 +95,7 @@ def main(argv=None):
         return 1
 
     today = now.date()
-    if not args.dry_run:
+    if args.save:
         print(f"[INFO] Saved {save_snapshot(games, today, args.snapshot_dir)}")
     history = [s for s in load_snapshots(args.snapshot_dir) if s[0] < today]
     report(history + [(today, games)], args.min_top_prize, args.price, args.limit)

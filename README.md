@@ -86,13 +86,65 @@ Writes one prediction file per scheduled draw date (per the game's `draw_days` c
 
 ## Scratch-off odds
 ```shell
-python scratchoffs.py --min-top-prize 100000
+python scratchoffs.py                          # every game on sale
+python scratchoffs.py --min-top-prize 100000   # only top prizes of $100,000 or more
+python scratchoffs.py --price 5 --limit 20     # only $5 tickets, 20 rows per table
+python scratchoffs.py --save                   # also save today's snapshot
 ```
-Ranks NJ scratch-offs on sale by estimated top-prize odds, per ticket and per dollar, and flags games with no top prizes left. `--price 5` limits it to one ticket price, `--limit N` sets the table length. Games with 85% or more of their small prizes paid may already be sold out, so they are listed separately instead of ranked.
+Ranks NJ scratch-offs on sale by estimated top-prize odds, per ticket and per dollar, and flags games with no top prizes left. Games with 85% or more of their small prizes paid may already be sold out, so they are listed separately instead of ranked.
 
-`--save` writes `NJ_Scratchoffs/snapshots/YYYY-MM-DD.json`. Run it with `--save` daily on one machine only, so two machines never create the same file: the feed only shows current totals, so sales speed and top-prize claim dates come from these snapshots.
+| Option | Default | Description |
+|---|---|---|
+| `--min-top-prize DOLLARS` | 0 | Only games whose advertised top prize is at least this |
+| `--price DOLLARS` | all | Only this ticket price |
+| `--limit N` | 10 | Rows per table |
+| `--save` | off | Write today's snapshot |
+| `--snapshot-dir DIR` | `NJ_Scratchoffs/snapshots` | Where snapshots are read and written |
+
+### Example output
+From `python scratchoffs.py --min-top-prize 100000 --limit 3`:
+```text
+NJ scratch-offs on sale, 2026-12-21: 67 games, 47 match your filters.
+
+Best top-prize odds per ticket
+Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return  Sold/day Days left
+#1996 $250,000 Crossword               $10              $250,000       2/6   71%      611,365     540,719         518,042-567,174    5,407,194   0.71         -         -
+#1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     541,612         520,159-548,393    5,416,116   0.77         -         -
+#2014 Crossword Xtreme                 $30              $600,000       3/3    7%      616,640     572,565         571,197-572,817   17,176,964   0.76         -         -
+
+Best top-prize odds per dollar
+Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return  Sold/day Days left
+#2004 Holiday Dough                     $5              $200,000       3/3   51%    1,327,380     654,243         621,001-668,603    3,271,213   0.73         -         -
+#1973 Jersey Dog                        $5              $200,000       2/3   71%    1,605,320     691,112         617,615-702,729    3,455,562   0.72         -         -
+#1969 LOTERIA Grande                    $5              $100,000       3/3   47%    1,564,940     827,378         806,678-838,241    4,136,890   0.69         -         -
+
+NEAR SELL-OUT: odds unreliable, not ranked
+  #1938 $1,000,000 Spectacular ($10, top prize $1,000,000*): 1/4 left, 87% of small prizes paid
+  #1963 $500 Cash Craze ($5, top prize $200,000): 1/4 left, 91% of small prizes paid
+  #1965 $250,000 Crossword ($10, top prize $250,000): 1/6 left, 92% of small prizes paid
+
+AVOID: no top prizes left
+  #1976 Crossword Bonanza ($20, top prize $400,000)
+
+Sold/day needs snapshots from at least two days.
+Tickets sold are estimated from small prizes cashed, which lags real sales.
+'Left' means unclaimed and excludes claims in progress; a winning ticket may already
+be sold. The range does not cover either effect. Days left is an upper
+estimate. * marks prizes whose cash value is lower than advertised.
+Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.
+```
+`Now 1 in` is the estimated odds of a top prize per ticket, `Range` is how much the small-prize tiers disagree, and `$ per top` is the ticket spend per remaining top prize. `Sold/day` and `Days left` stay `-` until there are snapshots from at least two days.
 
 The lottery publishes tickets printed but not tickets sold. Sales are estimated from the share of prizes of $100 or less already paid, which lags real sales. "Left" means unclaimed, so a winning ticket may already be sold. Every game still returns less than it costs on average.
+
+### Daily tracking
+Every run makes one live call for current totals. The feed has no history, so sales speed and top-prize claim dates come from the snapshots that `--save` writes to `NJ_Scratchoffs/snapshots/YYYY-MM-DD.json`. Running it again the same day replaces that day's file; a missed day can't be recovered.
+
+To collect them daily, add this to `lottery-cron.sh` before the loop that runs the games (`lottery-cron-example.sh` already has it):
+```shell
+"${UV_RUN[@]}" "$GIT_DIR/scratchoffs.py" --save --min-top-prize 100000
+```
+The filters only change the report; the snapshot always holds every game on sale. `scratchoffs.py` does not commit anything itself: the next game run with `--automerge` commits the snapshot. Use `--save` on one machine only, so two machines never create the same file.
 
 ## Configuration
 Each game has a config.json in its directory.

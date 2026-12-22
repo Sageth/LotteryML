@@ -13,17 +13,19 @@ def _table(title, rows, rates):
     print(f"\n{title}")
     print(f"{'Game':<36} {'Price':>5} {'Top prize':>21} {'Left':>9} {'Sold':>5} "
           f"{'Launch 1 in':>12} {'Now 1 in':>11} {'Range':>23} {'$ per top':>12} "
-          f"{'Return':>6} {'Sold/day':>9} {'Days left':>9}")
+          f"{'Return':>6} {'Ends':>10}"
+          + (f" {'Sold/day':>9} {'Sells out in':>12}" if rates else ""))
     for r in rows:
         rate = rates.get(r["id"])
         per_day = f"{rate['per_day']:,.0f}" if rate else "-"
-        days_left = f"{rate['days_left']:,.0f}" if rate and rate["days_left"] is not None else "-"
+        days_left = f"{rate['days_left']:,.0f} days" if rate and rate["days_left"] is not None else "-"
         span = f"{r['odds_best']:,.0f}-{r['odds_worst']:,.0f}"
         value = f"{r['return_per_dollar']:.2f}" if r["return_per_dollar"] is not None else "-"
         print(f"{'#' + r['id'] + ' ' + r['name']:<36} {'$' + format(r['price'], 'g'):>5} "
               f"{r['top_label']:>21} {str(r['top_left']) + '/' + str(r['top_total']):>9} "
               f"{r['sold_share']:>5.0%} {r['launch_odds']:>12,.0f} {r['odds']:>11,.0f} "
-              f"{span:>23} {r['cost_per_top']:>12,.0f} {value:>6} {per_day:>9} {days_left:>9}")
+              f"{span:>23} {r['cost_per_top']:>12,.0f} {value:>6} {r['ends'] or '-':>10}"
+              + (f" {per_day:>9} {days_left:>12}" if rates else ""))
 
 
 def report(snapshots, min_top_prize=0, price=None, limit=10):
@@ -41,13 +43,15 @@ def report(snapshots, min_top_prize=0, price=None, limit=10):
         print("\nNEAR SELL-OUT: odds unreliable, not ranked")
         for r in late:
             print(f"  #{r['id']} {r['name']} (${r['price']:g}, top prize {r['top_label']}): "
-                  f"{r['top_left']}/{r['top_total']} left, {r['sold_share']:.0%} of small prizes paid")
+                  f"{r['top_left']}/{r['top_total']} left, {r['sold_share']:.0%} of small prizes paid"
+                  + (f", ends {r['ends']}" if r["ends"] else ""))
 
     gone = [r for r in results if not r["top_left"]]
     if gone:
         print("\nAVOID: no top prizes left")
         for r in gone:
-            print(f"  #{r['id']} {r['name']} (${r['price']:g}, top prize {r['top_label']})")
+            print(f"  #{r['id']} {r['name']} (${r['price']:g}, top prize {r['top_label']})"
+                  + (f", ends {r['ends']}" if r["ends"] else ""))
 
     shown = {r["id"] for r in results}
     claims = [c for c in top_prize_claims(snapshots) if c["id"] in shown]
@@ -59,13 +63,12 @@ def report(snapshots, min_top_prize=0, price=None, limit=10):
 
     if rates:
         print(f"\nSold/day is averaged over up to {max(r['days'] for r in rates.values())} "
-              "day(s) of snapshots.")
-    else:
-        print("\nSold/day needs snapshots from at least two days.")
-    print("Tickets sold are estimated from small prizes cashed, which lags real sales.\n"
+              "day(s) of snapshots;\n'Sells out in' is an upper estimate.")
+    print("\nEnds is when the lottery stops distributing the game; '-' means not announced.\n"
+          "Tickets sold are estimated from small prizes cashed, which lags real sales.\n"
           "'Left' means unclaimed and excludes claims in progress; a winning ticket may already\n"
-          "be sold. The range does not cover either effect. Days left is an upper\n"
-          "estimate. * marks prizes whose cash value is lower than advertised.\n"
+          "be sold. The range does not cover either effect. * marks prizes whose\n"
+          "cash value is lower than advertised.\n"
           "Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.")
 
 

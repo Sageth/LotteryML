@@ -45,12 +45,28 @@ def _is_on_sale(game, now_ms):
             and game["totalTicketsPrinted"] > 0)
 
 
+def _end_date(game):
+    """
+    The announced end of distribution as YYYY-MM-DD, or None if not announced.
+
+    Until an end is announced the feed holds a placeholder about five years after
+    launch, with endDistributionDate equal to disableDate. On 2026-12-21 that was
+    56 of 67 games on sale; the other 11, and all 61 ended games, had the two
+    dates over a year apart.
+    """
+    end = game["endDistributionDate"]
+    if end == game["disableDate"]:
+        return None
+    return datetime.fromtimestamp(end / 1000, tz=_EASTERN).date().isoformat()
+
+
 def _slim(game):
     return {
         "id": game["gameId"],
         "name": game["gameName"],
         "price": game["ticketPrice"] / 100,
         "printed": game["totalTicketsPrinted"],
+        "ends": _end_date(game),
         "tiers": [
             {
                 "amount": t["prizeAmount"] / 100,

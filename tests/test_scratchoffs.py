@@ -18,7 +18,8 @@ def _api_game(game_id="1", **overrides):
     game = {
         "gameId": game_id, "gameName": f"Game {game_id}", "validationStatus": "ACTIVE",
         "ticketPrice": 1000, "launchDate": NOW_MS - DAY_MS,
-        "endDistributionDate": NOW_MS + DAY_MS, "totalTicketsPrinted": 100_000,
+        "endDistributionDate": NOW_MS + DAY_MS,
+        "disableDate": NOW_MS + DAY_MS, "totalTicketsPrinted": 100_000,
         "prizeTiers": [
             {"prizeAmount": 1000, "prizeDescription": "$10", "winningTickets": 20_000,
              "paidTickets": 10_000, "claimedTickets": 3},
@@ -69,6 +70,11 @@ def test_fetch_rejects_unusable_feed(monkeypatch, payload):
     _patch(monkeypatch, payload)
     with pytest.raises(ValueError):
         data.fetch_scratchoffs(NOW)
+
+
+def test_end_date_is_kept_only_when_announced(monkeypatch):
+    _patch(monkeypatch, {"games": [_api_game("1"), _api_game("2", disableDate=NOW_MS + 400 * DAY_MS)]})
+    assert [g["ends"] for g in data.fetch_scratchoffs(NOW)] == [None, "2026-12-22"]
 
 
 # --- snapshots --------------------------------------------------------------
@@ -194,9 +200,9 @@ def test_top_prize_claims_are_dated():
 
 
 def test_report_lists_near_sellout_separately(capsys):
-    cli.report([(date(2026, 12, 21), [_game(paid=18_000)])])
+    cli.report([(date(2026, 12, 21), [{**_game(paid=18_000), "ends": "2026-12-22"}])])
     out = capsys.readouterr().out
-    assert "NEAR SELL-OUT" in out and "2/4 left, 90%" in out
+    assert "NEAR SELL-OUT" in out and "2/4 left, 90% of small prizes paid, ends 2026-12-22" in out
     assert "Best top-prize odds" not in out
 
 
@@ -219,10 +225,11 @@ def test_cli_saves_snapshot_and_reports(tmp_path, monkeypatch, capsys):
 
 
 def test_cli_writes_nothing_without_save(tmp_path, monkeypatch, capsys):
-    _patch(monkeypatch, {"games": [_api_game(launchDate=0, endDistributionDate=9e15)]})
+    _patch(monkeypatch, {"games": [_api_game(launchDate=0, endDistributionDate=4e12)]})
     assert cli.main(["--snapshot-dir", str(tmp_path)]) == 0
     assert list(tmp_path.iterdir()) == []
-    assert "at least two days" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Ends" in out and "Sold/day" not in out
 
 
 def test_cli_fetch_failure_exits_nonzero_without_snapshot(tmp_path, monkeypatch, capsys):

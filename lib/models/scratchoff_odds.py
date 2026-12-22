@@ -60,6 +60,7 @@ def analyze_game(game):
         "id": game["id"],
         "name": game["name"],
         "price": price,
+        "ends": game.get("ends"),
         "top_label": top_tiers[0]["label"],
         "top_value": max(_advertised(t) for t in top_tiers),
         "top_left": top_left,

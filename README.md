@@ -107,37 +107,39 @@ From `python scratchoffs.py --min-top-prize 100000 --limit 3`:
 NJ scratch-offs on sale, 2026-12-21: 67 games, 47 match your filters.
 
 Best top-prize odds per ticket
-Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return  Sold/day Days left
-#1996 $250,000 Crossword               $10              $250,000       2/6   71%      611,365     540,719         518,042-567,174    5,407,194   0.71         -         -
-#1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     541,612         520,159-548,393    5,416,116   0.77         -         -
-#2014 Crossword Xtreme                 $30              $600,000       3/3    7%      616,640     572,565         571,197-572,817   17,176,964   0.76         -         -
+Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
+#1996 $250,000 Crossword               $10              $250,000       2/6   71%      611,365     540,654         518,003-567,094    5,406,538   0.71          -
+#1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     541,595         520,105-548,380    5,415,947   0.77          -
+#2014 Crossword Xtreme                 $30              $600,000       3/3    7%      616,640     572,552         571,197-572,810   17,176,574   0.76          -
 
 Best top-prize odds per dollar
-Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return  Sold/day Days left
-#2004 Holiday Dough                     $5              $200,000       3/3   51%    1,327,380     654,243         621,001-668,603    3,271,213   0.73         -         -
-#1973 Jersey Dog                        $5              $200,000       2/3   71%    1,605,320     691,112         617,615-702,729    3,455,562   0.72         -         -
-#1969 LOTERIA Grande                    $5              $100,000       3/3   47%    1,564,940     827,378         806,678-838,241    4,136,890   0.69         -         -
+Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
+#2004 Holiday Dough                     $5              $200,000       3/3   51%    1,327,380     654,186         620,907-668,547    3,270,931   0.73          -
+#1973 Jersey Dog                        $5              $200,000       2/3   71%    1,605,320     691,102         617,615-702,707    3,455,511   0.72          -
+#1969 LOTERIA Grande                    $5              $100,000       3/3   47%    1,564,940     827,343         806,678-838,197    4,136,714   0.69          -
 
 NEAR SELL-OUT: odds unreliable, not ranked
   #1938 $1,000,000 Spectacular ($10, top prize $1,000,000*): 1/4 left, 87% of small prizes paid
-  #1963 $500 Cash Craze ($5, top prize $200,000): 1/4 left, 91% of small prizes paid
-  #1965 $250,000 Crossword ($10, top prize $250,000): 1/6 left, 92% of small prizes paid
+  #1963 $500 Cash Craze ($5, top prize $200,000): 1/4 left, 91% of small prizes paid, ends 2026-12-22
+  #1965 $250,000 Crossword ($10, top prize $250,000): 1/6 left, 92% of small prizes paid, ends 2026-12-22
 
 AVOID: no top prizes left
   #1976 Crossword Bonanza ($20, top prize $400,000)
 
-Sold/day needs snapshots from at least two days.
+Ends is when the lottery stops distributing the game; '-' means not announced.
 Tickets sold are estimated from small prizes cashed, which lags real sales.
 'Left' means unclaimed and excludes claims in progress; a winning ticket may already
-be sold. The range does not cover either effect. Days left is an upper
-estimate. * marks prizes whose cash value is lower than advertised.
+be sold. The range does not cover either effect. * marks prizes whose
+cash value is lower than advertised.
 Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.
 ```
-`Now 1 in` is the estimated odds of a top prize per ticket, `Range` is how much the small-prize tiers disagree, and `$ per top` is the ticket spend per remaining top prize. `Sold/day` and `Days left` stay `-` until there are snapshots from at least two days.
+`Now 1 in` is the estimated odds of a top prize per ticket, `Range` is how much the small-prize tiers disagree, and `$ per top` is the ticket spend per remaining top prize. `Ends` is when the lottery stops distributing the game, or `-` if that isn't announced. With saved snapshots from an earlier day, two more columns appear: estimated tickets `Sold/day` and `Sells out in`.
 
 The lottery publishes tickets printed but not tickets sold. Sales are estimated from the share of prizes of $100 or less already paid, which lags real sales. "Left" means unclaimed, so a winning ticket may already be sold. Every game still returns less than it costs on average.
 
-### Daily tracking
+### Daily tracking (optional)
+You don't need this to choose a ticket; it only adds sales history.
+
 Every run makes one live call for current totals. The feed has no history, so sales speed and top-prize claim dates come from the snapshots that `--save` writes to `NJ_Scratchoffs/snapshots/YYYY-MM-DD.json`. Running it again the same day replaces that day's file; a missed day can't be recovered.
 
 To collect them daily, add this to `lottery-cron.sh` before the loop that runs the games (`lottery-cron-example.sh` already has it):

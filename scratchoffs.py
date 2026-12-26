@@ -15,7 +15,7 @@ from lib.models.scratchoff_odds import (analyze_games, budget_plan, rank, sales_
 ORDERS = {
     "jackpot": ("Best chance of a top prize for the money",
                 ("cost_per_top", "$ per top"), ("budget_odds", "Win 1 in")),
-    "roi": ("Most money back on average, all prizes",
+    "roi": ("Best average return per dollar, all prizes",
             ("return_per_dollar", "Return"), ("return_per_dollar", "Return")),
     "payout": ("Largest cash top prize",
                ("top_cash", "Cash value"), ("top_cash", "Cash value")),

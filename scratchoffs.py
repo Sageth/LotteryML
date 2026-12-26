@@ -43,19 +43,6 @@ def _budget_table(plans, budget):
               f"{p['ends'] or '-':>10}")
 
 
-def _hidden_leader(games, min_top_prize, price, budget, shown):
-    """Name a game just under the prize filter that beats every game shown."""
-    # Half the filter keeps out games whose "top prize" is only a few hundred dollars.
-    nearby = analyze_games(games, min_top_prize / 2, price)
-    ranked = budget_plan(nearby, budget) if budget else rank(nearby)
-    if ranked and ranked[0]["id"] not in shown:
-        r = ranked[0]
-        print(f"\nHidden by --min-top-prize, but with better top-prize odds: #{r['id']} {r['name']} "
-              f"(${r['price']:g}, top prize {r['top_label']}), "
-              f"1 in {r['budget_odds'] if budget else r['odds']:,.0f}"
-              + (f" for ${r['spent']:,g}" if budget else " per ticket"))
-
-
 def report(snapshots, min_top_prize=0, price=None, limit=10, budget=None):
     day, games = snapshots[-1]
     results = analyze_games(games, min_top_prize, price)
@@ -75,9 +62,6 @@ def report(snapshots, min_top_prize=0, price=None, limit=10, budget=None):
                rank(results, "cost_per_top")[:limit], rates)
         _table("Most money back on average, all prizes (sorted by Return, not top-prize odds)",
                rank(results, "return_per_dollar")[:limit], rates)
-
-    if min_top_prize:
-        _hidden_leader(games, min_top_prize, price, budget, {r["id"] for r in results})
 
     late = [r for r in results if r["top_left"] and r["near_sellout"]]
     if late:

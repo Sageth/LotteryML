@@ -26,12 +26,8 @@ GITHUB_TOKEN=<your github PAT>
 GITHUB_REPO_PATH=<local path where you cloned the repository>
 GITHUB_REMOTE_REPO=LotteryML
 GITHUB_OWNER=<your github username>
-
-# Optional: only needed if you use --automerge or automated commits
-GIT_SIGNING_KEY=<your github signing key>
-GIT_SIGN_COMMITS=true
 ```
-The .env file is automatically loaded by lottery.py.
+The .env file is automatically loaded by lottery.py. Commit signing is not set here: it follows your git config (`commit.gpgsign`, `gpg.format`).
 
 ## 3. How to run
 ```shell
@@ -187,16 +183,14 @@ Required fields
 
 | Field                    | Default        | Description                                                                 |
 |--------------------------|----------------|-----------------------------------------------------------------------------|
-| accuracy_allowance       | 0.0            | Min model accuracy delta vs. baseline to accept a retrained model           |
 | calibration_ratio        | 0.15           | Fraction of training data held out for post-hoc temperature calibration     |
 | entropy_high_threshold   | auto (p66)     | Entropy value above which regime=2 (high); auto-computed if omitted         |
 | entropy_low_threshold    | auto (p33)     | Entropy value below which regime=0 (low); auto-computed if omitted          |
 | entropy_windows          | [10, 25, 50]   | Window sizes for multi-scale Shannon entropy features                       |
 | freq_decay               | 0.97           | Exponential decay factor for recency-weighted frequency features            |
 | include_extra_in_sum     | false          | Whether extra ball contributes to the sum filter                            |
-| input_sample_window      | 10             | Number of recent rows used to build the inference input vector              |
 | lag_window               | 5              | Number of prior draws included as lag features                              |
-| max_prediction_retries   | 20             | Max retries per prediction run before skipping                              |
+| max_prediction_retries   | 50             | Max retries per prediction run before skipping                              |
 | min_confidence           | 0.01           | Minimum per-ball confidence threshold to accept a prediction                |
 | no_duplicates            | true           | Whether to reject predictions containing duplicate ball values              |
 | prediction_smoothing     | 0.3            | Uniform mixture weight α: `p = (1-α)*model + α*uniform` (prevents mode collapse) |

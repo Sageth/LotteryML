@@ -153,6 +153,15 @@ def test_price_filter_and_both_rankings():
     assert [r["id"] for r in analyze_games([_game("1"), _game("2", price=5.0)], price=5)] == ["2"]
 
 
+def test_return_ranking_is_highest_first_and_skips_unrankable_games():
+    results = analyze_games([
+        _game("low", top_paid=2), _game("high", top_paid=0),
+        _game("gone", top_paid=4, price=1.0), _game("late", paid=18_000, top_paid=0)])
+    ranked = rank(results, "return_per_dollar")
+    assert [r["id"] for r in ranked] == ["high", "low"]
+    assert ranked[0]["return_per_dollar"] > ranked[1]["return_per_dollar"]
+
+
 def test_near_sellout_boundary_is_flagged_and_not_ranked():
     below, at = analyze_games([_game("1", paid=16_999), _game("2", paid=17_000)])
     assert (below["near_sellout"], at["near_sellout"]) == (False, True)

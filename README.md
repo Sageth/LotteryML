@@ -89,6 +89,7 @@ Writes one prediction file per scheduled draw date (per the game's `draw_days` c
 python scratchoffs.py                          # every game on sale
 python scratchoffs.py --min-top-prize 100000   # only top prizes of $100,000 or more
 python scratchoffs.py --price 5 --limit 20     # only $5 tickets, 20 rows per table
+python scratchoffs.py --budget 100             # what $100 buys in each game
 python scratchoffs.py --save                   # also save today's snapshot
 ```
 Ranks NJ scratch-offs on sale three ways: top-prize odds per ticket, top-prize odds per dollar, and expected return per dollar across all prizes. It also flags games with no top prizes left. Games with 85% or more of their small prizes paid may already be sold out, so they are listed separately instead of ranked.
@@ -97,6 +98,7 @@ Ranks NJ scratch-offs on sale three ways: top-prize odds per ticket, top-prize o
 |---|---|---|
 | `--min-top-prize DOLLARS` | 0 | Only games whose advertised top prize is at least this |
 | `--price DOLLARS` | all | Only this ticket price |
+| `--budget DOLLARS` | off | Replace the three tables with one: what this amount buys in each game |
 | `--limit N` | 10 | Rows per table |
 | `--save` | off | Write today's snapshot |
 | `--snapshot-dir DIR` | `NJ_Scratchoffs/snapshots` | Where snapshots are read and written |
@@ -106,23 +108,25 @@ From `python scratchoffs.py --min-top-prize 100000 --limit 3`:
 ```text
 NJ scratch-offs on sale, 2026-12-26: 57 games, 42 match your filters.
 
-Best top-prize odds per ticket
+Most likely to win a top prize with one ticket (sorted by Now 1 in)
 Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
 #1996 $250,000 Crossword               $10              $250,000       2/6   73%      611,365     500,618         476,880-527,976    5,006,177   0.71          -
 #1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     535,694         513,891-542,487    5,356,938   0.78          -
 #2014 Crossword Xtreme                 $30              $600,000       3/3    9%      616,640     560,162         559,224-560,397   16,804,855   0.76          -
 
-Best top-prize odds per dollar
+Best top-prize chance for the money (sorted by $ per top)
 Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
 #2004 Holiday Dough                     $5              $200,000       3/3   55%    1,327,380     594,833         550,440-612,143    2,974,166   0.73          -
 #1973 Jersey Dog                        $5              $200,000       2/3   72%    1,605,320     683,446         609,374-695,075    3,417,229   0.72          -
 #1969 LOTERIA Grande                    $5              $100,000       3/3   48%    1,564,940     807,650         785,603-818,847    4,038,252   0.69          -
 
-Best expected return per dollar, all prizes
+Most money back on average, all prizes (sorted by Return, not top-prize odds)
 Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
 #1962 Jersey Riches                    $30           $3,000,000*       2/3   58%    2,195,347   1,380,893     1,376,674-1,386,202   41,426,804   0.78          -
 #1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     535,694         513,891-542,487    5,356,938   0.78          -
 #2001 $1,000,000 Payday                $30           $1,000,000*       8/9   17%    1,029,858     958,986         957,903-959,961   28,769,582   0.76          -
+
+Hidden by --min-top-prize, but with better top-prize odds: #1911 $50,000 Jumbo Bucks ($10, top prize $50,000), 1 in 140,277 per ticket
 
 NEAR SELL-OUT: odds unreliable, not ranked
   #1938 $1,000,000 Spectacular ($10, top prize $1,000,000*): 1/4 left, 88% of small prizes paid
@@ -134,13 +138,28 @@ AVOID: no top prizes left
 Ends is when the lottery stops distributing the game; '-' means not announced.
 Tickets sold are estimated from small prizes cashed, which lags real sales.
 'Left' means unclaimed and excludes claims in progress; a winning ticket may already
-be sold. The range does not cover either effect. * marks prizes whose
+be sold. The odds do not account for either effect. * marks prizes whose
 cash value is lower than advertised.
 Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.
 ```
 `Now 1 in` is the estimated odds of a top prize per ticket, `Range` is how much the small-prize tiers disagree, and `$ per top` is the ticket spend per remaining top prize. `Return` is the estimated value of all remaining prizes per $1 spent, including rare jackpots, so a typical ticket returns less. `Ends` is when the lottery stops distributing the game, or `-` if that isn't announced. With saved snapshots from an earlier day, two more columns appear: estimated tickets `Sold/day` and `Sells out in`.
 
 The lottery publishes tickets printed but not tickets sold. Sales are estimated from the share of prizes of $100 or less already paid, which lags real sales. "Left" means unclaimed, so a winning ticket may already be sold. Every game still returns less than it costs on average.
+
+### Spending a set amount
+`--budget` shows one table, sorted by the chance of at least one top prize from all the tickets that amount buys. From `python scratchoffs.py --min-top-prize 500000 --budget 100 --limit 3`:
+```text
+NJ scratch-offs on sale, 2026-12-26: 57 games, 22 match your filters.
+
+Most likely to win a top prize with $100 (sorted by Win 1 in)
+Game                                 Price Tickets   Spend             Top prize  Cash value      Left  Sold    Win 1 in  Avg back       Ends
+#1972 Cash Fever                       $10      10    $100              $500,000    $500,000       2/3   71%      53,569    $77.56          -
+#1929 $500,000 Lion's Share            $10      10    $100              $500,000    $500,000       1/3   73%     100,615    $66.45          -
+#1971 AC Night$                        $10      10    $100              $500,000    $500,000       1/3   73%     100,739    $70.82          -
+
+Hidden by --min-top-prize, but with better top-prize odds: #1996 $250,000 Crossword ($10, top prize $250,000), 1 in 50,062 for $100
+```
+Only whole tickets count, so `Spend` can be less than the budget. `Avg back` is the average prize value for that spend, including rare jackpots, so most people get back less. If `--min-top-prize` hides a game with better odds whose top prize is at least half the minimum, the report names it.
 
 ### Daily tracking (optional)
 You don't need this to choose a ticket; it only adds sales history.

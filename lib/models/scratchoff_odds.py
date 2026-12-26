@@ -63,6 +63,7 @@ def analyze_game(game):
         "ends": game.get("ends"),
         "top_label": top_tiers[0]["label"],
         "top_value": max(_advertised(t) for t in top_tiers),
+        "top_cash": top_amount,
         "top_left": top_left,
         "top_total": top_total,
         "sold_share": sold,
@@ -94,6 +95,22 @@ def rank(results, by="odds"):
     """
     return sorted((r for r in results if r["top_left"] and not r["near_sellout"]),
                   key=lambda r: r[by], reverse=by == "return_per_dollar")
+
+
+def budget_plan(results, budget):
+    """
+    What `budget` dollars buys in each ranked game, best top-prize odds first.
+    Only whole tickets count, so the order can differ from "cost_per_top".
+    """
+    plans = []
+    for r in rank(results):
+        tickets = int(budget // r["price"])
+        if tickets:
+            spent = tickets * r["price"]
+            plans.append({**r, "tickets": tickets, "spent": spent,
+                          "budget_odds": max(1.0, r["odds"] / tickets),
+                          "expected_back": spent * r["return_per_dollar"]})
+    return sorted(plans, key=lambda p: p["budget_odds"])
 
 
 def sales_rates(snapshots, window=SALES_WINDOW_DAYS):

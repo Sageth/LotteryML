@@ -6,8 +6,8 @@ import pytest
 
 import lib.data.scratchoffs as data
 import scratchoffs as cli
-from lib.models.scratchoff_odds import (analyze_game, analyze_games, rank, sales_rates,
-                                        top_prize_claims)
+from lib.models.scratchoff_odds import (analyze_game, analyze_games, budget_plan, rank,
+                                        sales_rates, top_prize_claims)
 
 NOW = datetime(2026, 12, 21, 12, tzinfo=ZoneInfo("America/New_York"))
 NOW_MS = int(NOW.timestamp() * 1000)
@@ -168,6 +168,19 @@ def test_near_sellout_boundary_is_flagged_and_not_ranked():
     assert [r["id"] for r in rank([below, at])] == ["1"]
 
 
+def test_budget_counts_whole_tickets_only():
+    # The $30 game is cheaper per top prize, but $100 buys only 3 of its tickets.
+    results = analyze_games([_game("a", price=30.0, top_paid=1), _game("b", price=20.0, top_paid=2),
+                             _game("dear", price=200.0), _game("late", paid=18_000)])
+    results[0]["odds"], results[0]["cost_per_top"] = 1_380_000, 41_400_000
+    results[1]["odds"], results[1]["cost_per_top"] = 2_200_000, 44_000_000
+    assert [r["id"] for r in rank(results[:2], "cost_per_top")] == ["a", "b"]
+    plans = budget_plan(results, 100)
+    assert [(p["id"], p["tickets"], p["spent"]) for p in plans] == [("b", 5, 100), ("a", 3, 90)]
+    assert plans[0]["budget_odds"] == pytest.approx(440_000)
+    assert plans[1]["expected_back"] == pytest.approx(90 * results[0]["return_per_dollar"])
+
+
 # --- history ----------------------------------------------------------------
 
 def test_sales_rate_uses_window_then_falls_back_to_oldest():
@@ -212,7 +225,35 @@ def test_report_lists_near_sellout_separately(capsys):
     cli.report([(date(2026, 12, 21), [{**_game(paid=18_000), "ends": "2026-12-22"}])])
     out = capsys.readouterr().out
     assert "NEAR SELL-OUT" in out and "2/4 left, 90% of small prizes paid, ends 2026-12-22" in out
-    assert "Best top-prize odds" not in out
+    assert "sorted by" not in out
+
+
+def test_budget_report_replaces_other_tables(capsys):
+    snaps = [(date(2026, 12, 20), [_game(paid=9_000)]), (date(2026, 12, 21), [_game()])]
+    cli.report(snaps, budget=100)
+    out = capsys.readouterr().out
+    assert out.count("sorted by") == 1 and "with $100 (sorted by Win 1 in)" in out
+    assert "2,500" in out and "$220.00" in out  # 25,000 / 10 tickets; $100 x 2.2
+    assert "Sold/day" not in out
+
+
+def test_budget_below_every_price_says_so(capsys):
+    cli.report([(date(2026, 12, 21), [_game()])], budget=5)
+    out = capsys.readouterr().out
+    assert "costs $5 or less" in out and "sorted by" not in out
+
+
+@pytest.mark.parametrize("budget,odds", [(None, "1 in 12,500 per ticket"), (100, "1 in 1,250 for $100")])
+def test_prize_filter_names_a_better_game_it_hides(capsys, budget, odds):
+    games = [_game("big", label="$1,000,000", amount=1e6), _game("near", top_paid=0),
+             _game("tiny", top_paid=0, label="$500", amount=500.0)]
+    games[2]["printed"] = 1_000
+    cli.report([(date(2026, 12, 21), games)], 1_000_000, budget=budget)
+    out = capsys.readouterr().out
+    assert "Hidden by --min-top-prize" in out and "#near" in out and odds in out
+    assert "#tiny" not in out
+    cli.report([(date(2026, 12, 21), games)], 500_000, budget=budget)
+    assert "Hidden by" not in capsys.readouterr().out
 
 
 # --- command ----------------------------------------------------------------
@@ -239,6 +280,12 @@ def test_cli_writes_nothing_without_save(tmp_path, monkeypatch, capsys):
     assert list(tmp_path.iterdir()) == []
     out = capsys.readouterr().out
     assert "Ends" in out and "Sold/day" not in out
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "nan", "inf", "abc"])
+def test_cli_rejects_bad_budget(value):
+    with pytest.raises(SystemExit):
+        cli.main([f"--budget={value}"])
 
 
 def test_cli_fetch_failure_exits_nonzero_without_snapshot(tmp_path, monkeypatch, capsys):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rank NJ Lottery scratch-offs by top-prize odds and return, estimated from prizes remaining."""
+"""Rank NJ Lottery scratch-offs by jackpot chance, return or payout, from prizes remaining."""
 
 import argparse
 import math
@@ -11,9 +11,20 @@ from lib.models.scratchoff_odds import (analyze_games, budget_plan, rank, sales_
                                         top_prize_claims)
 
 
+# switch: (title, sort key and column, sort key and column with --budget)
+ORDERS = {
+    "jackpot": ("Best chance of a top prize for the money",
+                ("cost_per_top", "$ per top"), ("budget_odds", "Win 1 in")),
+    "roi": ("Best average return per dollar, all prizes",
+            ("return_per_dollar", "Return"), ("return_per_dollar", "Return")),
+    "payout": ("Largest cash top prize",
+               ("top_cash", "Cash value"), ("top_cash", "Cash value")),
+}
+
+
 def _table(title, rows, rates):
     print(f"\n{title}")
-    print(f"{'Game':<36} {'Price':>5} {'Top prize':>21} {'Left':>9} {'Sold':>5} "
+    print(f"{'Game':<36} {'Price':>5} {'Top prize':>21} {'Cash value':>11} {'Left':>9} {'Sold':>5} "
           f"{'Launch 1 in':>12} {'Now 1 in':>11} {'Range':>23} {'$ per top':>12} "
           f"{'Return':>6} {'Ends':>10}"
           + (f" {'Sold/day':>9} {'Sells out in':>12}" if rates else ""))
@@ -22,46 +33,44 @@ def _table(title, rows, rates):
         per_day = f"{rate['per_day']:,.0f}" if rate else "-"
         days_left = f"{rate['days_left']:,.0f} days" if rate and rate["days_left"] is not None else "-"
         span = f"{r['odds_best']:,.0f}-{r['odds_worst']:,.0f}"
-        value = f"{r['return_per_dollar']:.2f}" if r["return_per_dollar"] is not None else "-"
+        value = f"{r['return_per_dollar']:.3f}" if r["return_per_dollar"] is not None else "-"
         print(f"{'#' + r['id'] + ' ' + r['name']:<36} {'$' + format(r['price'], 'g'):>5} "
-              f"{r['top_label']:>21} {str(r['top_left']) + '/' + str(r['top_total']):>9} "
+              f"{r['top_label']:>21} {'$' + format(r['top_cash'], ',.0f'):>11} "
+              f"{str(r['top_left']) + '/' + str(r['top_total']):>9} "
               f"{r['sold_share']:>5.0%} {r['launch_odds']:>12,.0f} {r['odds']:>11,.0f} "
               f"{span:>23} {r['cost_per_top']:>12,.0f} {value:>6} {r['ends'] or '-':>10}"
               + (f" {per_day:>9} {days_left:>12}" if rates else ""))
 
 
-def _budget_table(plans, budget):
-    print(f"\nMost likely to win a top prize with ${budget:,g} (sorted by Win 1 in)")
+def _budget_table(title, plans):
+    print(f"\n{title}")
     print(f"{'Game':<36} {'Price':>5} {'Tickets':>7} {'Spend':>7} {'Top prize':>21} "
-          f"{'Cash value':>11} {'Left':>9} {'Sold':>5} {'Win 1 in':>11} {'Avg back':>9} {'Ends':>10}")
+          f"{'Cash value':>11} {'Left':>9} {'Sold':>5} {'Win 1 in':>11} {'Avg back':>9} "
+          f"{'Return':>6} {'Ends':>10}")
     for p in plans:
         print(f"{'#' + p['id'] + ' ' + p['name']:<36} {'$' + format(p['price'], 'g'):>5} "
               f"{p['tickets']:>7,} {'$' + format(p['spent'], ',g'):>7} {p['top_label']:>21} "
               f"{'$' + format(p['top_cash'], ',.0f'):>11} "
               f"{str(p['top_left']) + '/' + str(p['top_total']):>9} {p['sold_share']:>5.0%} "
               f"{p['budget_odds']:>11,.0f} {'$' + format(p['expected_back'], ',.2f'):>9} "
-              f"{p['ends'] or '-':>10}")
+              f"{p['return_per_dollar']:>6.3f} {p['ends'] or '-':>10}")
 
 
-def report(snapshots, min_top_prize=0, price=None, limit=10, budget=None):
+def report(snapshots, min_top_prize=0, price=None, limit=10, budget=None, order="jackpot"):
     day, games = snapshots[-1]
     results = analyze_games(games, min_top_prize, price)
     rates = sales_rates(snapshots)
     print(f"NJ scratch-offs on sale, {day}: {len(games)} games, {len(results)} match your filters.")
 
+    title, (key, column), (budget_key, budget_column) = ORDERS[order]
     if budget:
-        plans = budget_plan(results, budget)
+        plans = budget_plan(results, budget, budget_key)
         if plans:
-            _budget_table(plans[:limit], budget)
+            _budget_table(f"{title}, with ${budget:,g} (sorted by {budget_column})", plans[:limit])
         else:
             print(f"\nNo ranked game matching your filters costs ${budget:,g} or less.")
     elif rank(results):
-        _table("Most likely to win a top prize with one ticket (sorted by Now 1 in)",
-               rank(results)[:limit], rates)
-        _table("Best top-prize chance for the money (sorted by $ per top)",
-               rank(results, "cost_per_top")[:limit], rates)
-        _table("Most money back on average, all prizes (sorted by Return, not top-prize odds)",
-               rank(results, "return_per_dollar")[:limit], rates)
+        _table(f"{title} (sorted by {column})", rank(results, key)[:limit], rates)
 
     late = [r for r in results if r["top_left"] and r["near_sellout"]]
     if late:
@@ -98,8 +107,7 @@ def report(snapshots, min_top_prize=0, price=None, limit=10, budget=None):
         print("Win 1 in is the odds of at least one top prize from all the tickets together.\n"
               "Avg back is the average prize value for that spend, before tax. It includes rare\n"
               "jackpots, so most people get back less.")
-    else:
-        print("Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.")
+    print("Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.")
 
 
 def _positive_int(value):
@@ -118,12 +126,20 @@ def _positive_dollars(value):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    order = parser.add_mutually_exclusive_group()
+    order.add_argument("--jackpot", dest="order", action="store_const", const="jackpot",
+                       default="jackpot",
+                       help="Rank by top-prize chance for the money (default)")
+    order.add_argument("--roi", dest="order", action="store_const", const="roi",
+                       help="Rank by average return per dollar, all prizes")
+    order.add_argument("--payout", dest="order", action="store_const", const="payout",
+                       help="Rank by cash value of the top prize")
     parser.add_argument("--min-top-prize", type=float, default=0, metavar="DOLLARS",
                         help="Only games whose advertised top prize is at least this (e.g. 100000)")
     parser.add_argument("--price", type=float, metavar="DOLLARS", help="Only this ticket price")
     parser.add_argument("--budget", type=_positive_dollars, metavar="DOLLARS",
-                        help="Show one table: what this amount buys in each game, by top-prize odds")
-    parser.add_argument("--limit", type=_positive_int, default=10, help="Rows per table (default 10)")
+                        help="Rank by what this amount buys in whole tickets")
+    parser.add_argument("--limit", type=_positive_int, default=10, help="Rows shown (default 10)")
     parser.add_argument("--save", action="store_true",
                         help="Save today's snapshot (use on the one machine that runs daily)")
     parser.add_argument("--snapshot-dir", default=DEFAULT_SNAPSHOT_DIR)
@@ -140,7 +156,8 @@ def main(argv=None):
     if args.save:
         print(f"[INFO] Saved {save_snapshot(games, today, args.snapshot_dir)}")
     history = [s for s in load_snapshots(args.snapshot_dir) if s[0] < today]
-    report(history + [(today, games)], args.min_top_prize, args.price, args.limit, args.budget)
+    report(history + [(today, games)], args.min_top_prize, args.price, args.limit, args.budget,
+           args.order)
     return 0
 
 

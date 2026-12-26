@@ -20,6 +20,7 @@ SALES_WINDOW_DAYS = 7
 # (earlier $250,000 Crossword editions: 0.83 and 0.85). Past this point a game may
 # already be sold out, so "tickets left" and any odds built on it are unreliable.
 NEAR_SELLOUT_SHARE = 0.85
+HIGHEST_FIRST = {"return_per_dollar", "top_cash"}  # every other sort key is lowest first
 
 
 def _left(tier):
@@ -86,20 +87,26 @@ def analyze_games(games, min_top_prize=0, price=None):
             and (price is None or r["price"] == price)]
 
 
-def rank(results, by="odds"):
-    """
-    Best first. `by` is "odds" (top prize per ticket), "cost_per_top" (top
-    prize per dollar) or "return_per_dollar" (all prizes, highest first).
-    Every ranking leaves out games with no top prize left, and games near
-    sell-out, whose odds would look best for being wrong.
-    """
-    return sorted((r for r in results if r["top_left"] and not r["near_sellout"]),
-                  key=lambda r: r[by], reverse=by == "return_per_dollar")
+def _best_first(rows, by):
+    # Ties, such as equal jackpots, go to the better top-prize chance per dollar.
+    return sorted(rows, key=lambda r: (-r[by] if by in HIGHEST_FIRST else r[by],
+                                       r["cost_per_top"]))
 
 
-def budget_plan(results, budget):
+def rank(results, by="cost_per_top"):
     """
-    What `budget` dollars buys in each ranked game, best top-prize odds first.
+    Best first. `by` is "cost_per_top" (top-prize chance per dollar),
+    "return_per_dollar" (all prizes) or "top_cash" (largest cash top prize).
+    Leaves out games with no top prize left, and games near sell-out, whose
+    odds would look best for being wrong.
+    """
+    return _best_first((r for r in results if r["top_left"] and not r["near_sellout"]), by)
+
+
+def budget_plan(results, budget, by="budget_odds"):
+    """
+    What `budget` dollars buys in each ranked game, best first. `by` is
+    "budget_odds" (a top prize from all the tickets) or any key rank() takes.
     Only whole tickets count, so the order can differ from "cost_per_top".
     """
     plans = []
@@ -110,7 +117,7 @@ def budget_plan(results, budget):
             plans.append({**r, "tickets": tickets, "spent": spent,
                           "budget_odds": max(1.0, r["odds"] / tickets),
                           "expected_back": spent * r["return_per_dollar"]})
-    return sorted(plans, key=lambda p: p["budget_odds"])
+    return _best_first(plans, by)
 
 
 def sales_rates(snapshots, window=SALES_WINDOW_DAYS):

@@ -243,19 +243,6 @@ def test_budget_below_every_price_says_so(capsys):
     assert "costs $5 or less" in out and "sorted by" not in out
 
 
-@pytest.mark.parametrize("budget,odds", [(None, "1 in 12,500 per ticket"), (100, "1 in 1,250 for $100")])
-def test_prize_filter_names_a_better_game_it_hides(capsys, budget, odds):
-    games = [_game("big", label="$1,000,000", amount=1e6), _game("near", top_paid=0),
-             _game("tiny", top_paid=0, label="$500", amount=500.0)]
-    games[2]["printed"] = 1_000
-    cli.report([(date(2026, 12, 21), games)], 1_000_000, budget=budget)
-    out = capsys.readouterr().out
-    assert "Hidden by --min-top-prize" in out and "#near" in out and odds in out
-    assert "#tiny" not in out
-    cli.report([(date(2026, 12, 21), games)], 500_000, budget=budget)
-    assert "Hidden by" not in capsys.readouterr().out
-
-
 # --- command ----------------------------------------------------------------
 
 def test_cli_saves_snapshot_and_reports(tmp_path, monkeypatch, capsys):

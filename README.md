@@ -126,8 +126,6 @@ Game                                 Price             Top prize      Left  Sold
 #1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     535,694         513,891-542,487    5,356,938   0.78          -
 #2001 $1,000,000 Payday                $30           $1,000,000*       8/9   17%    1,029,858     958,986         957,903-959,961   28,769,582   0.76          -
 
-Hidden by --min-top-prize, but with better top-prize odds: #1911 $50,000 Jumbo Bucks ($10, top prize $50,000), 1 in 140,277 per ticket
-
 NEAR SELL-OUT: odds unreliable, not ranked
   #1938 $1,000,000 Spectacular ($10, top prize $1,000,000*): 1/4 left, 88% of small prizes paid
   #1990 Ruby 7's ($10, top prize $500,000): 1/3 left, 86% of small prizes paid
@@ -156,10 +154,8 @@ Game                                 Price Tickets   Spend             Top prize
 #1972 Cash Fever                       $10      10    $100              $500,000    $500,000       2/3   71%      53,569    $77.56          -
 #1929 $500,000 Lion's Share            $10      10    $100              $500,000    $500,000       1/3   73%     100,615    $66.45          -
 #1971 AC Night$                        $10      10    $100              $500,000    $500,000       1/3   73%     100,739    $70.82          -
-
-Hidden by --min-top-prize, but with better top-prize odds: #1996 $250,000 Crossword ($10, top prize $250,000), 1 in 50,062 for $100
 ```
-Only whole tickets count, so `Spend` can be less than the budget. `Avg back` is the average prize value for that spend, including rare jackpots, so most people get back less. If `--min-top-prize` hides a game with better odds whose top prize is at least half the minimum, the report names it.
+Only whole tickets count, so `Spend` can be less than the budget. `Avg back` is the average prize value for that spend, including rare jackpots, so most people get back less.
 
 ### Daily tracking (optional)
 You don't need this to choose a ticket; it only adds sales history.

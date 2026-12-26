@@ -41,7 +41,6 @@ def test_config():
     config = evaluate_config(load_config(GAME_DIR))
     # Add any test overrides here
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     return config
 
 @pytest.fixture

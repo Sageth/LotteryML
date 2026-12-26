@@ -358,7 +358,6 @@ def setup_accuracy_game_dir():
             "no_duplicates": False,
             "mean_allowance": 0.10,
             "mode_allowance": 0.20,
-            "accuracy_allowance": -1.0,
         }
         with open(os.path.join(config_dir, "config.json"), "w") as f:
             json.dump(dummy_config, f)
@@ -396,7 +395,6 @@ def setup_accuracy_extra_game_dir():
             "no_duplicates": False,
             "mean_allowance": 0.10,
             "mode_allowance": 0.20,
-            "accuracy_allowance": -1.0,
         }
         with open(os.path.join(config_dir, "config.json"), "w") as f:
             json.dump(dummy_config, f)

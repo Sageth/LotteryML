@@ -25,8 +25,6 @@ class FakeModel(LinearRegression):
         self.feature_names_in_ = np.array(["fake_feature"])
 
 
-class ZeroScoreModel(LinearRegression):
-    def score(self, X, y): return 0.0
 
 
 def test_predictor_pipeline():
@@ -45,7 +43,6 @@ def test_predictor_pipeline():
     builder.build_model = lambda **kw: RandomForestClassifier(n_estimators=3, random_state=42)
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     if os.path.exists(config["model_save_path"]):
@@ -88,7 +85,6 @@ def test_predictor_pipeline_extra_ball():
     builder.build_model = lambda **kw: RandomForestClassifier(n_estimators=3, random_state=42)
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     if os.path.exists(config["model_save_path"]):
@@ -127,7 +123,6 @@ def test_predictor_feature_mismatch_and_retry(monkeypatch):
     monkeypatch.setattr(builder, "build_model", lambda **kw: FakeModel())
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     if os.path.exists(config["model_save_path"]):
@@ -143,34 +138,3 @@ def test_predictor_feature_mismatch_and_retry(monkeypatch):
     except Exception as e:
         assert "feature_names_in_" in str(e) or "fake_feature" in str(e)
         print("✅ test_predictor_feature_mismatch_and_retry raised expected exception.")
-
-
-def test_predictor_accuracy_check_failure(monkeypatch):
-    config = evaluate_config(load_config("NJ_Pick6"))
-    dates = pd.date_range(start="2022-01-01", periods=350, freq="D")
-    data = pd.DataFrame({"Date": dates})
-    for i in config["game_balls"]:
-        data[f"Ball{i}"] = np.random.randint(
-            config["ball_game_range_low"], config["ball_game_range_high"] + 1, size=350
-        )
-
-    log = DummyLog()
-    monkeypatch.setattr(builder, "build_model", lambda **kw: ZeroScoreModel())
-
-    config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = 0.99
-    force_retrain = True
-
-    if os.path.exists(config["model_save_path"]):
-        shutil.rmtree(config["model_save_path"])
-    os.makedirs(config["model_save_path"], exist_ok=True)
-
-    data = engineer_features(data, config, log)
-    data = normalize_features(data, config)
-    stats = prepare_statistics(data, config, log)
-
-    try:
-        build_models(data, config, ".", stats, log, force_retrain=force_retrain)
-    except Exception as e:
-        assert "Accuracy check failed" in str(e) or "retry" in str(e).lower()
-        print("✅ test_predictor_accuracy_check_failure raised expected exception.")

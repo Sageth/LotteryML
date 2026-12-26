@@ -36,7 +36,6 @@ def test_model_persistence():
     builder.build_model = lambda **kw: LinearRegression()
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     # Clean model dir

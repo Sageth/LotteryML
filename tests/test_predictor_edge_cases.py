@@ -60,7 +60,6 @@ def test_predictor_pipeline_small_data():
     builder.build_model = lambda **kw: RandomForestClassifier(n_estimators=3, random_state=42)
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     # Clean model dir
@@ -109,7 +108,6 @@ def test_predictor_pipeline_zero_runs():
     builder.build_model = lambda **kw: LinearRegression()
 
     config["test_prediction_runs"] = 0  # 🚀 No runs
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     if os.path.exists(config["model_save_path"]):
@@ -153,7 +151,6 @@ def test_force_retrain_on_feature_mismatch():
     builder.build_model = lambda **kw: LinearRegression()
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     # Clean model dir
@@ -199,7 +196,6 @@ def test_generate_predictions_missing_feature():
     builder.build_model = lambda **kw: LinearRegression()
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     if os.path.exists(config["model_save_path"]):
@@ -244,7 +240,6 @@ def test_generate_predictions_duplicate_retry():
     builder.build_model = lambda **kw: RandomForestClassifier(n_estimators=3, random_state=42)
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     config["no_duplicates"] = True  # force duplicates check
     force_retrain = True
 
@@ -283,7 +278,6 @@ def test_generate_predictions_test_mode_skip_retry():
     builder.build_model = lambda **kw: RandomForestClassifier(n_estimators=3, random_state=42)
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     if os.path.exists(config["model_save_path"]):
@@ -377,7 +371,6 @@ def test_predictor_fallback_no_feature_names():
     builder.build_model = lambda **kw: SimpleModel()
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     data = engineer_features(data, config, log)
@@ -402,7 +395,6 @@ def test_predictor_retry_duplicate_numbers():
     builder.build_model = lambda **kw: DuplicateModel(next(values))
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     config["no_duplicates"] = True  # Force retry logic
 
     class DummyLog:
@@ -445,7 +437,6 @@ def test_generate_predictions_missing_columns_error():
     builder.build_model = lambda **kw: LinearRegression()
 
     config["test_prediction_runs"] = 1
-    config["accuracy_allowance"] = -1.0
     force_retrain = True
 
     data = engineer_features(data, config, log)

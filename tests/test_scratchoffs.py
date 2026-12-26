@@ -148,18 +148,20 @@ def test_annuity_filter_uses_advertised_prize():
 
 def test_price_filter_and_both_rankings():
     results = analyze_games([_game("1", top_paid=0, price=30.0), _game("2", price=5.0)])
-    assert [r["id"] for r in rank(results)] == ["1", "2"]
-    assert [r["id"] for r in rank(results, "cost_per_top")] == ["2", "1"]
+    assert [r["id"] for r in rank(results, "odds")] == ["1", "2"]
+    assert [r["id"] for r in rank(results)] == ["2", "1"]
     assert [r["id"] for r in analyze_games([_game("1"), _game("2", price=5.0)], price=5)] == ["2"]
 
 
-def test_return_ranking_is_highest_first_and_skips_unrankable_games():
-    results = analyze_games([
-        _game("low", top_paid=2), _game("high", top_paid=0),
-        _game("gone", top_paid=4, price=1.0), _game("late", paid=18_000, top_paid=0)])
-    ranked = rank(results, "return_per_dollar")
-    assert [r["id"] for r in ranked] == ["high", "low"]
-    assert ranked[0]["return_per_dollar"] > ranked[1]["return_per_dollar"]
+def test_return_and_payout_rank_highest_first():
+    results = analyze_games([_game("small", top_paid=0, amount=100_000.0),
+                             _game("big", top_paid=3), _game("big-likelier", top_paid=2),
+                             _game("gone", top_paid=4, amount=1e6)])
+    assert [r["id"] for r in rank(results, "return_per_dollar")] == ["big-likelier", "big", "small"]
+    # Equal jackpots go to the better chance.
+    assert [r["id"] for r in rank(results, "top_cash")] == ["big-likelier", "big", "small"]
+    plans = budget_plan(results, 100, "top_cash")
+    assert [p["id"] for p in plans] == ["big-likelier", "big", "small"]
 
 
 def test_near_sellout_boundary_is_flagged_and_not_ranked():
@@ -228,7 +230,16 @@ def test_report_lists_near_sellout_separately(capsys):
     assert "sorted by" not in out
 
 
-def test_budget_report_replaces_other_tables(capsys):
+def test_default_report_is_one_table_ranked_per_dollar(capsys):
+    # Game 1 has better odds per ticket, game 2 per dollar.
+    cli.report([(date(2026, 12, 21), [_game("1", top_paid=0, price=30.0), _game("2", price=5.0)])])
+    out = capsys.readouterr().out
+    assert out.count("sorted by") == 1
+    assert out.count("#1 Game 1") == out.count("#2 Game 2") == 1
+    assert out.index("#2 Game 2") < out.index("#1 Game 1")
+
+
+def test_budget_report_is_one_table(capsys):
     snaps = [(date(2026, 12, 20), [_game(paid=9_000)]), (date(2026, 12, 21), [_game()])]
     cli.report(snaps, budget=100)
     out = capsys.readouterr().out
@@ -267,6 +278,30 @@ def test_cli_writes_nothing_without_save(tmp_path, monkeypatch, capsys):
     assert list(tmp_path.iterdir()) == []
     out = capsys.readouterr().out
     assert "Ends" in out and "Sold/day" not in out
+
+
+@pytest.mark.parametrize("budget", [[], ["--budget", "100"]])
+@pytest.mark.parametrize("switch,first", [([], "3"), (["--jackpot"], "3"), (["--roi"], "2"),
+                                          (["--payout"], "1")])
+def test_cli_switches_choose_the_order(tmp_path, monkeypatch, capsys, switch, first, budget):
+    def game(game_id, prize, left):
+        g = _api_game(game_id, launchDate=0, endDistributionDate=4e12)
+        g["prizeTiers"][1].update(prizeAmount=prize * 100, winningTickets=left, paidTickets=0,
+                                  claimedTickets=0)
+        return g
+    # 1 has the largest jackpot, 2 the best return, 3 the best jackpot chance.
+    _patch(monkeypatch, {"games": [game("1", 500_000, 1), game("2", 200_000, 4),
+                                   game("3", 1_000, 50)]})
+    assert cli.main([*switch, *budget, "--snapshot-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert out.count("sorted by") == 1
+    ids = [line.split()[0] for line in out.splitlines() if line.startswith("#")]
+    assert len(ids) == 3 and ids[0] == f"#{first}"
+
+
+def test_cli_rejects_two_orders():
+    with pytest.raises(SystemExit):
+        cli.main(["--roi", "--payout"])
 
 
 @pytest.mark.parametrize("value", ["0", "-5", "nan", "inf", "abc"])

@@ -91,7 +91,7 @@ python scratchoffs.py --min-top-prize 100000   # only top prizes of $100,000 or 
 python scratchoffs.py --price 5 --limit 20     # only $5 tickets, 20 rows per table
 python scratchoffs.py --save                   # also save today's snapshot
 ```
-Ranks NJ scratch-offs on sale by estimated top-prize odds, per ticket and per dollar, and flags games with no top prizes left. Games with 85% or more of their small prizes paid may already be sold out, so they are listed separately instead of ranked.
+Ranks NJ scratch-offs on sale three ways: top-prize odds per ticket, top-prize odds per dollar, and expected return per dollar across all prizes. It also flags games with no top prizes left. Games with 85% or more of their small prizes paid may already be sold out, so they are listed separately instead of ranked.
 
 | Option | Default | Description |
 |---|---|---|
@@ -104,24 +104,29 @@ Ranks NJ scratch-offs on sale by estimated top-prize odds, per ticket and per do
 ### Example output
 From `python scratchoffs.py --min-top-prize 100000 --limit 3`:
 ```text
-NJ scratch-offs on sale, 2026-12-21: 67 games, 47 match your filters.
+NJ scratch-offs on sale, 2026-12-26: 57 games, 42 match your filters.
 
 Best top-prize odds per ticket
 Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
-#1996 $250,000 Crossword               $10              $250,000       2/6   71%      611,365     540,654         518,003-567,094    5,406,538   0.71          -
-#1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     541,595         520,105-548,380    5,415,947   0.77          -
-#2014 Crossword Xtreme                 $30              $600,000       3/3    7%      616,640     572,552         571,197-572,810   17,176,574   0.76          -
+#1996 $250,000 Crossword               $10              $250,000       2/6   73%      611,365     500,618         476,880-527,976    5,006,177   0.71          -
+#1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     535,694         513,891-542,487    5,356,938   0.78          -
+#2014 Crossword Xtreme                 $30              $600,000       3/3    9%      616,640     560,162         559,224-560,397   16,804,855   0.76          -
 
 Best top-prize odds per dollar
 Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
-#2004 Holiday Dough                     $5              $200,000       3/3   51%    1,327,380     654,186         620,907-668,547    3,270,931   0.73          -
-#1973 Jersey Dog                        $5              $200,000       2/3   71%    1,605,320     691,102         617,615-702,707    3,455,511   0.72          -
-#1969 LOTERIA Grande                    $5              $100,000       3/3   47%    1,564,940     827,343         806,678-838,197    4,136,714   0.69          -
+#2004 Holiday Dough                     $5              $200,000       3/3   55%    1,327,380     594,833         550,440-612,143    2,974,166   0.73          -
+#1973 Jersey Dog                        $5              $200,000       2/3   72%    1,605,320     683,446         609,374-695,075    3,417,229   0.72          -
+#1969 LOTERIA Grande                    $5              $100,000       3/3   48%    1,564,940     807,650         785,603-818,847    4,038,252   0.69          -
+
+Best expected return per dollar, all prizes
+Game                                 Price             Top prize      Left  Sold  Launch 1 in    Now 1 in                   Range    $ per top Return       Ends
+#1962 Jersey Riches                    $30           $3,000,000*       2/3   58%    2,195,347   1,380,893     1,376,674-1,386,202   41,426,804   0.78          -
+#1972 Cash Fever                       $10              $500,000       2/3   71%    1,235,560     535,694         513,891-542,487    5,356,938   0.78          -
+#2001 $1,000,000 Payday                $30           $1,000,000*       8/9   17%    1,029,858     958,986         957,903-959,961   28,769,582   0.76          -
 
 NEAR SELL-OUT: odds unreliable, not ranked
-  #1938 $1,000,000 Spectacular ($10, top prize $1,000,000*): 1/4 left, 87% of small prizes paid
-  #1963 $500 Cash Craze ($5, top prize $200,000): 1/4 left, 91% of small prizes paid, ends 2026-12-22
-  #1965 $250,000 Crossword ($10, top prize $250,000): 1/6 left, 92% of small prizes paid, ends 2026-12-22
+  #1938 $1,000,000 Spectacular ($10, top prize $1,000,000*): 1/4 left, 88% of small prizes paid
+  #1990 Ruby 7's ($10, top prize $500,000): 1/3 left, 86% of small prizes paid
 
 AVOID: no top prizes left
   #1976 Crossword Bonanza ($20, top prize $400,000)
@@ -133,7 +138,7 @@ be sold. The range does not cover either effect. * marks prizes whose
 cash value is lower than advertised.
 Return is the estimated prize value per $1 spent, before tax. Below 1.00 loses money.
 ```
-`Now 1 in` is the estimated odds of a top prize per ticket, `Range` is how much the small-prize tiers disagree, and `$ per top` is the ticket spend per remaining top prize. `Ends` is when the lottery stops distributing the game, or `-` if that isn't announced. With saved snapshots from an earlier day, two more columns appear: estimated tickets `Sold/day` and `Sells out in`.
+`Now 1 in` is the estimated odds of a top prize per ticket, `Range` is how much the small-prize tiers disagree, and `$ per top` is the ticket spend per remaining top prize. `Return` is the estimated value of all remaining prizes per $1 spent, including rare jackpots, so a typical ticket returns less. `Ends` is when the lottery stops distributing the game, or `-` if that isn't announced. With saved snapshots from an earlier day, two more columns appear: estimated tickets `Sold/day` and `Sells out in`.
 
 The lottery publishes tickets printed but not tickets sold. Sales are estimated from the share of prizes of $100 or less already paid, which lags real sales. "Left" means unclaimed, so a winning ticket may already be sold. Every game still returns less than it costs on average.
 

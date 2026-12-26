@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rank NJ Lottery scratch-offs by estimated top-prize odds from prizes remaining."""
+"""Rank NJ Lottery scratch-offs by top-prize odds and return, estimated from prizes remaining."""
 
 import argparse
 import sys
@@ -37,6 +37,8 @@ def report(snapshots, min_top_prize=0, price=None, limit=10):
     if rank(results):
         _table("Best top-prize odds per ticket", rank(results)[:limit], rates)
         _table("Best top-prize odds per dollar", rank(results, "cost_per_top")[:limit], rates)
+        _table("Best expected return per dollar, all prizes",
+               rank(results, "return_per_dollar")[:limit], rates)
 
     late = [r for r in results if r["top_left"] and r["near_sellout"]]
     if late:

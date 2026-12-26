@@ -87,11 +87,13 @@ def analyze_games(games, min_top_prize=0, price=None):
 
 def rank(results, by="odds"):
     """
-    Best first. `by` is "odds" (per ticket) or "cost_per_top" (per dollar).
-    Leaves out games near sell-out, whose odds would look best for being wrong.
+    Best first. `by` is "odds" (top prize per ticket), "cost_per_top" (top
+    prize per dollar) or "return_per_dollar" (all prizes, highest first).
+    Every ranking leaves out games with no top prize left, and games near
+    sell-out, whose odds would look best for being wrong.
     """
     return sorted((r for r in results if r["top_left"] and not r["near_sellout"]),
-                  key=lambda r: r[by])
+                  key=lambda r: r[by], reverse=by == "return_per_dollar")
 
 
 def sales_rates(snapshots, window=SALES_WINDOW_DAYS):
